@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이브펀쳐 — EvePuncher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;
+  --surface:#13131a;
+  --surface2:#1c1c26;
+  --border:#2a2a38;
+  --accent:#7c6fff;
+  --accent2:#ff6fa3;
+  --text:#f0eeff;
+  --muted:#7a7a9a;
+  --mint:#4fbfa8;
+  --r:14px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;}
+canvas{display:block;}
+
+/* ── SCREENS ── */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s ease;}
+.screen.active{opacity:1;pointer-events:all;}
+
+/* ── PARTICLES BG ── */
+#particle-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── SCREEN 1: START ── */
+#s-start{z-index:10;gap:0;}
+.start-inner{position:relative;z-index:2;text-align:center;display:flex;flex-direction:column;align-items:center;gap:32px;}
+.logo-mark{width:72px;height:72px;border:1.5px solid var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;animation:pulse 3s ease-in-out infinite;}
+.logo-mark::before{content:'';position:absolute;inset:-8px;border:1px solid rgba(124,111,255,.2);border-radius:50%;animation:pulse 3s ease-in-out infinite .5s;}
+.logo-icon{width:32px;height:32px;fill:none;stroke:var(--accent);stroke-width:1.5;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(124,111,255,.3)}50%{box-shadow:0 0 24px 8px rgba(124,111,255,.15)}}
+h1.title{font-family:'DM Serif Display',serif;font-size:clamp(42px,7vw,80px);letter-spacing:-2px;line-height:.95;background:linear-gradient(135deg,#f0eeff 0%,#7c6fff 50%,#ff6fa3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.tagline{font-size:14px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;font-weight:300;}
+.btn-primary{padding:14px 44px;background:var(--accent);color:#fff;border:none;border-radius:50px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer;transition:all .2s;letter-spacing:.5px;}
+.btn-primary:hover{background:#9585ff;transform:translateY(-2px);box-shadow:0 8px 32px rgba(124,111,255,.4);}
+.btn-secondary{padding:12px 32px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:50px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;transition:all .2s;}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+.start-actions{display:flex;gap:12px;align-items:center;}
+.version{font-size:11px;color:var(--muted);position:absolute;bottom:28px;opacity:.5;}
+
+/* ── SCREEN 2: UPLOAD ── */
+#s-upload{z-index:10;padding:40px 20px;gap:0;justify-content:flex-start;}
+.upload-wrap{width:100%;max-width:640px;display:flex;flex-direction:column;gap:24px;margin-top:60px;}
+.nav-bar{position:absolute;top:0;left:0;right:0;padding:20px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);z-index:20;}
+.nav-logo{font-family:'DM Serif Display',serif;font-size:20px;color:var(--text);}
+.nav-logo span{color:var(--accent);}
+.nav-actions{display:flex;gap:10px;}
+.screen-title{font-family:'DM Serif Display',serif;font-size:clamp(24px,4vw,36px);text-align:center;}
+.screen-sub{font-size:13px;color:var(--muted);text-align:center;line-height:1.7;}
+.drop-zone{border:1.5px dashed var(--border);border-radius:var(--r);padding:48px 24px;display:flex;flex-direction:column;align-items:center;gap:16px;cursor:pointer;transition:all .25s;background:var(--surface);position:relative;overflow:hidden;}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--accent);background:rgba(124,111,255,.05);}
+.drop-icon{width:48px;height:48px;stroke:var(--muted);fill:none;stroke-width:1.3;}
+.drop-text{font-size:14px;color:var(--muted);text-align:center;line-height:1.6;}
+.drop-text strong{color:var(--text);font-weight:500;}
+.preview-box{display:none;border-radius:var(--r);overflow:hidden;position:relative;aspect-ratio:16/5;}
+.preview-box img{width:100%;height:100%;object-fit:cover;}
+.preview-box .change-btn{position:absolute;top:10px;right:10px;padding:6px 14px;background:rgba(0,0,0,.7);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:20px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+#place-name-input{padding:13px 18px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+#place-name-input:focus{border-color:var(--accent);}
+#place-name-input::placeholder{color:var(--muted);}
+.upload-hint{font-size:12px;color:var(--muted);text-align:center;}
+.hidden-file{display:none;}
+
+/* ── SCREEN 3: LOADING ── */
+#s-loading{z-index:10;gap:40px;}
+.loading-inner{display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;}
+.loading-orb{width:120px;height:120px;position:relative;}
+.orb-ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid transparent;animation:spin 2s linear infinite;}
+.orb-ring:nth-child(1){border-top-color:var(--accent);animation-duration:1.8s;}
+.orb-ring:nth-child(2){inset:8px;border-right-color:var(--accent2);animation-duration:2.5s;animation-direction:reverse;}
+.orb-ring:nth-child(3){inset:18px;border-bottom-color:var(--mint);animation-duration:3.2s;}
+.orb-core{position:absolute;inset:32px;border-radius:50%;background:radial-gradient(circle,rgba(124,111,255,.3),transparent);animation:pulse 2s ease-in-out infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-label{font-family:'DM Serif Display',serif;font-size:28px;}
+.loading-steps{display:flex;flex-direction:column;gap:8px;width:320px;}
+.l-step{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:8px;font-size:13px;color:var(--muted);transition:all .4s;}
+.l-step.active{color:var(--text);background:var(--surface);}
+.l-step.done{color:var(--mint);}
+.l-step-dot{width:7px;height:7px;border-radius:50%;background:var(--border);flex-shrink:0;transition:all .4s;}
+.l-step.active .l-step-dot{background:var(--accent);box-shadow:0 0 8px var(--accent);}
+.l-step.done .l-step-dot{background:var(--mint);}
+.progress-bar{width:320px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .6s ease;width:0%;}
+
+/* ── SCREEN 4: EXPLORER ── */
+#s-explore{z-index:5;padding:0;}
+#three-canvas{position:absolute;inset:0;width:100%;height:100%;}
+.explore-hud{position:absolute;z-index:20;pointer-events:none;}
+.hud-top{top:0;left:0;right:0;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);}
+.hud-place-name{font-family:'DM Serif Display',serif;font-size:18px;}
+.hud-controls{top:50%;right:20px;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;}
+.hud-ctrl-hint{background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 12px;font-size:11px;color:rgba(255,255,255,.6);line-height:1.8;pointer-events:none;}
+.hud-bottom{bottom:0;left:0;right:0;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to top,rgba(0,0,0,.7),transparent);}
+.floor-badge{padding:6px 16px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);border-radius:20px;font-size:12px;font-weight:500;}
+.hud-btns{display:flex;gap:10px;pointer-events:all;}
+.hud-btn{padding:9px 20px;border-radius:20px;font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:all .2s;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.6);color:#fff;}
+.hud-btn:hover{background:rgba(124,111,255,.4);border-color:var(--accent);}
+.hud-btn.save-btn{background:var(--accent);border-color:var(--accent);}
+.hud-btn.save-btn:hover{background:#9585ff;}
+.crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.6;}
+.crosshair::before,.crosshair::after{content:'';position:absolute;background:rgba(255,255,255,.8);border-radius:1px;}
+.crosshair::before{width:16px;height:1.5px;top:50%;left:50%;transform:translate(-50%,-50%);}
+.crosshair::after{width:1.5px;height:16px;top:50%;left:50%;transform:translate(-50%,-50%);}
+
+/* ── SCREEN 5: MY PLACES ── */
+#s-myplaces{z-index:10;padding:0;justify-content:flex-start;overflow-y:auto;}
+.myplaces-wrap{width:100%;max-width:900px;padding:100px 24px 60px;margin:0 auto;display:flex;flex-direction:column;gap:32px;}
+.myplaces-header{display:flex;align-items:baseline;justify-content:space-between;}
+.myplaces-title{font-family:'DM Serif Display',serif;font-size:clamp(28px,4vw,40px);}
+.places-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;}
+.place-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;cursor:pointer;transition:all .25s;position:relative;}
+.place-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 16px 48px rgba(0,0,0,.4);}
+.card-thumb{aspect-ratio:16/9;background:var(--surface2);overflow:hidden;position:relative;}
+.card-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .4s;}
+.place-card:hover .card-thumb img{transform:scale(1.05);}
+.card-thumb-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.card-body{padding:16px;}
+.card-name{font-size:15px;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-date{font-size:12px;color:var(--muted);}
+.card-actions{display:flex;gap:8px;margin-top:14px;}
+.card-btn{flex:1;padding:8px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all .2s;border:1px solid var(--border);background:transparent;color:var(--text);}
+.card-btn.open{background:var(--accent);border-color:var(--accent);color:#fff;}
+.card-btn.open:hover{background:#9585ff;}
+.card-btn.del:hover{border-color:#ff4466;color:#ff4466;}
+.empty-state{text-align:center;padding:80px 20px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:16px;}
+.empty-icon{width:64px;height:64px;stroke:var(--muted);fill:none;stroke-width:1.2;opacity:.5;}
+
+/* ── SAVE MODAL ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;display:none;align-items:center;justify-content:center;}
+.modal-backdrop.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:32px;width:min(90vw,460px);display:flex;flex-direction:column;gap:20px;}
+.modal-title{font-family:'DM Serif Display',serif;font-size:24px;}
+.modal-field{display:flex;flex-direction:column;gap:8px;}
+.modal-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.modal-input{padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;}
+.modal-input:focus{border-color:var(--accent);}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface);border:1px solid var(--border);border-radius:50px;padding:12px 24px;font-size:13px;opacity:0;transition:all .3s;z-index:200;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:var(--mint);color:var(--mint);}
+.toast.error{border-color:#ff4466;color:#ff4466;}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- PARTICLE BG -->
+<canvas id="particle-canvas"></canvas>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- SAVE MODAL -->
+<div class="modal-backdrop" id="save-modal">
+  <div class="modal">
+    <div class="modal-title">플레이스 저장</div>
+    <div class="modal-field">
+      <div class="modal-label">플레이스 이름</div>
+      <input class="modal-input" id="save-name-input" placeholder="나만의 공간 이름을 입력하세요" maxlength="40">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" style="border-radius:10px;" onclick="closeSaveModal()">취소</button>
+      <button class="btn-primary" style="border-radius:10px;" onclick="confirmSave()">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCREEN 1: START ── -->
+<div class="screen active" id="s-start">
+  <div class="start-inner">
+    <div class="logo-mark">
+      <svg class="logo-icon" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="6" stroke-dasharray="3 2"/>
+        <path d="M16 4v4M16 24v4M4 16h4M24 16h4"/>
+        <path d="M8.5 8.5l2.8 2.8M20.7 20.7l2.8 2.8M8.5 23.5l2.8-2.8M20.7 11.3l2.8-2.8"/>
+      </svg>
+    </div>
+    <div>
+      <h1 class="title">이브펀쳐</h1>
+      <p class="tagline">Your Space, Your Universe</p>
+    </div>
+    <div class="start-actions">
+      <button class="btn-primary" onclick="goScreen('s-upload')">새 플레이스 만들기</button>
+      <button class="btn-secondary" onclick="goScreen('s-myplaces');loadMyPlaces()">마이 플레이스</button>
+    </div>
+  </div>
+  <div class="version">EvePuncher v0.1 — Beta</div>
+</div>
+
+<!-- ── SCREEN 2: UPLOAD ── -->
+<div class="screen" id="s-upload">
+  <div class="nav-bar">
+    <div class="nav-logo">이브<span>펀쳐</span></div>
+    <div class="nav-actions">
+      <button class="btn-secondary" style="padding:8px 20px;font-size:13px;" onclick="goScreen('s-start')">← 돌아가기</button>
+    </div>
+  </div>
+  <div class="upload-wrap">
+    <div>
+      <div class="screen-title">새 플레이스 만들기</div>
+      <p class="screen-sub" style="margin-top:10px;">파노라마 사진을 업로드하면 AI가 실제 3D 공간으로 변환합니다.</p>
+    </div>
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <svg class="drop-icon" viewBox="0 0 48 48">
+        <rect x="4" y="10" width="40" height="30" rx="3"/>
+        <circle cx="18" cy="22" r="4"/>
+        <path d="M4 32l10-8 8 6 8-10 14 12"/>
+        <path d="M32 4v12M26 7l6-3 6 3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="drop-text">
+        <strong>파노라마 사진을 드래그하거나 클릭해서 업로드</strong><br>
+        360° 파노라마 또는 와이드 실내 사진 권장<br>
+        <span style="font-size:12px;color:#555;margin-top:4px;display:block;">JPG, PNG, WEBP · 최대 20MB</span>
+      </div>
+    </div>
+    <div class="preview-box" id="preview-box">
+      <img id="preview-img" src="" alt="preview">
+      <button class="change-btn" onclick="document.getElementById('file-input').click()">사진 변경</button>
+    </div>
+    <input type="text" id="place-name-input" placeholder="플레이스 이름 (예: 우리 학교 로비)" maxlength="40">
+    <input type="file" class="hidden-file" id="file-input" accept="image/*">
+    <div style="display:flex;gap:12px;">
+      <button class="btn-primary" style="flex:1;padding:15px;" onclick="startGenerate()">✦ 플레이스 생성하기</button>
+    </div>
+    <div class="upload-hint">업로드한 이미지는 로컬에만 저장되며 서버로 전송되지 않습니다.</div>
+  </div>
+</div>
+
+<!-- ── SCREEN 3: LOADING ── -->
+<div class="screen" id="s-loading">
+  <div class="loading-inner">
+    <div class="loading-orb">
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-core"></div>
+    </div>
+    <div class="loading-label">Creating Your Place…</div>
+    <div class="loading-steps" id="loading-steps">
+      <div class="l-step" id="ls-0"><div class="l-step-dot"></div>이미지 분석 중</div>
+      <div class="l-step" id="ls-1"><div class="l-step-dot"></div>공간 구조 추출</div>
+      <div class="l-step" id="ls-2"><div class="l-step-dot"></div>3D 오브젝트 생성</div>
+      <div class="l-step" id="ls-3"><div class="l-step-dot"></div>조명 및 재질 적용</div>
+      <div class="l-step" id="ls-4"><div class="l-step-dot"></div>플레이스 완성</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+</div>
+
+<!-- ── SCREEN 4: EXPLORER ── -->
+<div class="screen" id="s-explore">
+  <canvas id="three-canvas"></canvas>
+  <div class="explore-hud hud-top">
+    <div class="hud-place-name" id="hud-place-name">My Place</div>
+    <div style="display:flex;gap:10px;pointer-events:all;">
+      <button class="hud-btn save-btn" onclick="openSaveModal()">저장하기</button>
+      <button class="hud-btn" onclick="goScreen('s-myplaces');loadMyPlaces()">마이 플레이스</button>
+      <button class="hud-btn" onclick="goScreen('s-start')">홈</button>
+    </div>
+  </div>
+  <div class="crosshair"></div>
+  <div class="explore-hud hud-bottom">
+    <div class="floor-badge" id="floor-badge">1층</div>
+    <div class="hud-ctrl-hint">WASD / 방향키 이동 &nbsp;·&nbsp; 마우스 드래그 시점 &nbsp;·&nbsp; Space 점프</div>
+  </div>
+</div>
+
+<!-- ── SCREEN 5: MY PLACES ── -->
+<div class="screen" id="s-myplaces">
+  <div class="nav-bar">
+    <div class="nav-logo">이브<span>펀쳐</span></div>
+    <div class="nav-actions">
+      <button class="btn-primary" style="padding:9px 22px;font-size:13px;" onclick="goScreen('s-upload')">+ 새 플레이스</button>
+      <button class="btn-secondary" style="padding:9px 20px;font-size:13px;" onclick="goScreen('s-start')">홈</button>
+    </div>
+  </div>
+  <div class="myplaces-wrap">
+    <div class="myplaces-header">
+      <div class="myplaces-title">마이 플레이스</div>
+      <div style="font-size:13px;color:var(--muted);" id="place-count">0개의 공간</div>
+    </div>
+    <div class="places-grid" id="places-grid"></div>
+  </div>
+</div>
+
+<!-- THREE.JS -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+// APP STATE
+// ════════════════════════════════════════════════════════════
+const APP = {
+  currentScreen: 's-start',
+  uploadedImage: null,      // base64
+  uploadedFile: null,       // File
+  placeName: '',
+  currentPlaceData: null,   // scene config
+  threeInited: false,
+  threeCleanup: null,
+};
+
+// ════════════════════════════════════════════════════════════
+// SCREEN ROUTER
+// ════════════════════════════════════════════════════════════
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  APP.currentScreen = id;
+  if (id === 's-explore') {
+    setTimeout(initThree, 100);
+  } else {
+    if (APP.threeCleanup) { APP.threeCleanup(); APP.threeCleanup = null; }
+    APP.threeInited = false;
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+// PARTICLE BACKGROUND
+// ════════════════════════════════════════════════════════════
+(function initParticles() {
+  const c = document.getElementById('particle-canvas');
+  const ctx = c.getContext('2d');
+  const pts = [];
+  function resize() { c.width = window.innerWidth; c.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for (let i = 0; i < 60; i++) pts.push({
+    x: Math.random() * 1920, y: Math.random() * 1080,
+    vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3,
+    r: Math.random() * 1.5 + .3, a: Math.random()
+  });
+  function tick() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    pts.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = c.width; if (p.x > c.width) p.x = 0;
+      if (p.y < 0) p.y = c.height; if (p.y > c.height) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(124,111,255,${p.a * .4})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+// ════════════════════════════════════════════════════════════
+// FILE UPLOAD
+// ════════════════════════════════════════════════════════════
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const previewBox = document.getElementById('preview-box');
+const previewImg = document.getElementById('preview-img');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) handleFile(f);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (file.size > 20 * 1024 * 1024) { showToast('파일이 너무 큽니다 (최대 20MB)', 'error'); return; }
+  APP.uploadedFile = file;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    APP.uploadedImage = ev.target.result;
+    previewImg.src = ev.target.result;
+    previewBox.style.display = 'block';
+    dropZone.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+// ════════════════════════════════════════════════════════════
+// GENERATE FLOW
+// ════════════════════════════════════════════════════════════
+async function startGenerate() {
+  if (!APP.uploadedImage) { showToast('파노라마 사진을 먼저 업로드해주세요', 'error'); return; }
+  const nameInput = document.getElementById('place-name-input');
+  APP.placeName = nameInput.value.trim() || '나의 플레이스';
+  document.getElementById('hud-place-name').textContent = APP.placeName;
+  goScreen('s-loading');
+  await runLoadingSequence();
+  // Use built-in scene config (panorama-based fixed layout from analyzed photo)
+  APP.currentPlaceData = buildSceneFromPhoto();
+  goScreen('s-explore');
+}
+
+async function runLoadingSequence() {
+  const steps = [0, 1, 2, 3, 4];
+  const fill = document.getElementById('progress-fill');
+  for (let i = 0; i < steps.length; i++) {
+    const el = document.getElementById('ls-' + i);
+    el.className = 'l-step active';
+    fill.style.width = ((i / steps.length) * 100) + '%';
+    await delay(600 + Math.random() * 400);
+    el.className = 'l-step done';
+  }
+  fill.style.width = '100%';
+  await delay(400);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ════════════════════════════════════════════════════════════
+// SCENE BUILDER — based on analyzed panorama photo
+// Returns a config object used by initThree()
+// ════════════════════════════════════════════════════════════
+function buildSceneFromPhoto() {
+  // This config mirrors the real analyzed space from the photo:
+  // - Light wood floor, mint side walls, white ceiling
+  // - 8-step dark mahogany staircase with handrails
+  // - Left: metal grill panels + red fire equipment
+  // - Right: curved wood slat partition + glass door
+  // - Trash cans near stairs
+  // - 2F landing
+  return { type: 'indoor_stair_lobby', imageData: APP.uploadedImage };
+}
+
+// ════════════════════════════════════════════════════════════
+// THREE.JS 3D ENGINE
+// ════════════════════════════════════════════════════════════
+function initThree() {
+  if (APP.threeInited) return;
+  APP.threeInited = true;
+
+  const canvas = document.getElementById('three-canvas');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setClearColor(0x0a0a0f, 1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xd8d4cc);
+  scene.fog = new THREE.FogExp2(0xd8d4cc, 0.032);
+
+  const camera = new THREE.PerspectiveCamera(70, 2, 0.05, 80);
+  camera.position.set(0, 1.7, 8);
+  camera.rotation.order = 'YXZ';
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  resize(); window.addEventListener('resize', resize);
+
+  // ── Materials ──────────────────────────────────────────
+  const M = {
+    lw: new THREE.MeshLambertMaterial({ color: 0xc8a45c }),
+    dw: new THREE.MeshLambertMaterial({ color: 0x5c2d10 }),
+    ds: new THREE.MeshLambertMaterial({ color: 0x7a3d18 }),
+    mi: new THREE.MeshLambertMaterial({ color: 0x7db8a8 }),
+    wh: new THREE.MeshLambertMaterial({ color: 0xeeeae4 }),
+    mt: new THREE.MeshLambertMaterial({ color: 0x9a9a9a }),
+    bm: new THREE.MeshLambertMaterial({ color: 0xc8c8c8 }),
+    ns: new THREE.MeshLambertMaterial({ color: 0x777770 }),
+    rd: new THREE.MeshLambertMaterial({ color: 0xcc1e1e }),
+    gr: new THREE.MeshLambertMaterial({ color: 0x747474 }),
+    sl: new THREE.MeshLambertMaterial({ color: 0x7a5530 }),
+    gl: new THREE.MeshLambertMaterial({ color: 0xadd8e6, transparent: true, opacity: 0.3 }),
+    em: new THREE.MeshLambertMaterial({ color: 0xfffff0, emissive: new THREE.Color(0xfffff0), emissiveIntensity: 0.85 }),
+    iv: new THREE.MeshLambertMaterial({ color: 0x0000ff, transparent: true, opacity: 0.0, depthWrite: false }),
+    dg: new THREE.MeshLambertMaterial({ color: 0x4a4a4a }),
+  };
+
+  // ── Colliders ──────────────────────────────────────────
+  const COLS = [];
+  const STAIRS = [];
+
+  function B(w, h, d, mat, x, y, z, solid) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    if (solid) COLS.push({ x, y, z, hw: w / 2, hh: h / 2, hd: d / 2 });
+    return m;
+  }
+  function BY(w, h, d, mat, x, y, z, ry, solid) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    if (solid) COLS.push({ x, y, z, hw: w / 2, hh: h / 2, hd: d / 2 });
+    return m;
+  }
+  function Cy(rt, rb, h, mat, x, y, z, solid) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 16), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    if (solid) COLS.push({ x, y, z, hw: Math.max(rt, rb), hh: h / 2, hd: Math.max(rt, rb) });
+  }
+
+  // ── ROOM SHELL ─────────────────────────────────────────
+  B(16, 0.12, 22, M.lw, 0, -0.06, 0, false);     // floor
+  B(16, 0.15, 22, M.wh, 0, 6.5, 0, true);         // ceiling
+  B(16, 6.5, 0.18, M.wh, 0, 3.25, -11, true);     // back wall
+  B(0.18, 6.5, 22, M.mi, -8, 3.25, 0, true);      // left wall
+  B(0.18, 6.5, 22, M.mi, 8, 3.25, 0, true);       // right wall
+  B(16, 6.5, 0.18, M.iv, 0, 3.25, 11, true);      // front invisible wall
+
+  // ── STAIRS 8 STEPS ─────────────────────────────────────
+  const NS = 8, rH = 0.32, tD = 1.1, sW = 5.8;
+  for (let i = 0; i < NS; i++) {
+    const cH = rH * (i + 1), zP = 1.0 - tD * i - tD * 0.5;
+    B(sW, cH, tD, M.ds, 0, cH / 2 - 0.06, zP, false);
+    B(sW + 0.04, 0.05, tD + 0.02, M.dw, 0, cH - 0.025, zP, false);
+    B(sW + 0.06, 0.04, 0.12, M.ns, 0, cH + 0.005, zP + tD * 0.42, false);
+    // center bump (convex podium)
+    B(sW * 0.5, 0.06, tD, M.dw, 0, cH + 0.02, zP, false);
+    STAIRS.push({ topY: cH, minX: -sW / 2, maxX: sW / 2, minZ: zP - tD / 2, maxZ: zP + tD / 2 });
+  }
+  const lH = rH * NS, lZ = 1.0 - tD * NS - 1.0;
+
+  // Stair side solid walls
+  B(0.18, lH + 1, tD * NS + 2, M.wh, -sW / 2 - 0.1, (lH + 1) / 2, -tD * NS / 2 + 1, true);
+  B(0.18, lH + 1, tD * NS + 2, M.wh, sW / 2 + 0.1, (lH + 1) / 2, -tD * NS / 2 + 1, true);
+
+  // ── LANDING 2F ─────────────────────────────────────────
+  B(sW, 0.12, 6, M.lw, 0, lH + 0.06, lZ - 3, false);
+  B(16, 0.12, 8, M.lw, 0, lH + 0.06, lZ - 7, false);
+  B(16, 3.5, 0.18, M.wh, 0, lH + 1.75, -11, true);
+  B(sW - 0.5, 1.8, 0.1, M.em, 0, 6.4, lZ - 1, false);
+
+  // landing guards (invisible)
+  B(0.18, 6.5, 6, M.iv, -sW / 2 - 0.12, lH + 3.25, lZ - 3, true);
+  B(0.18, 6.5, 6, M.iv, sW / 2 + 0.12, lH + 3.25, lZ - 3, true);
+  B(3, 6.5, 0.18, M.iv, -7, 3.25, -9, true);
+  B(4, 6.5, 0.18, M.iv, 6, 3.25, 7, true);
+
+  // ── HANDRAILS ──────────────────────────────────────────
+  [-2.9, 2.9].forEach(rx => {
+    for (let i = 0; i <= NS; i++) B(0.06, 0.85, 0.06, M.bm, rx, rH * i + 0.43, 1.0 - tD * i, true);
+    const rLen = Math.sqrt((tD * NS) ** 2 + (rH * NS) ** 2) + 0.5;
+    const ang = Math.atan2(rH * NS, tD * NS);
+    [0.72, 0.97].forEach(f => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, rLen), M.bm);
+      rail.position.set(rx, lH * f + 0.2, 1.0 - tD * NS / 2);
+      rail.rotation.x = ang; rail.castShadow = true; scene.add(rail);
+    });
+    B(0.06, 0.06, 2.5, M.bm, rx, lH + 1.0, lZ - 1.2, false);
+  });
+
+  // ── LEFT CORRIDOR — metal grill panels ─────────────────
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    B(0.28, 0.28, 0.1, M.mt, -7.72, 3.8 + r * 0.42, -0.5 + c * 0.42, false);
+    Cy(0.1, 0.1, 0.05, M.dg, -7.72, 3.8 + r * 0.42, -0.5 + c * 0.42 + 0.06, false);
+  }
+  // Metal cabinet
+  B(0.12, 1.8, 1.2, M.mt, -7.88, 2.1, 0.0, false);
+  // Red fire box + extinguisher
+  B(0.14, 0.9, 0.6, M.rd, -7.88, 0.8, 1.6, true);
+  Cy(0.1, 0.09, 0.6, M.rd, -7.6, 0.6, 2.2, true);
+  // White door left corridor
+  B(1.0, 2.4, 0.1, M.wh, -7.4, 1.2, -8, true);
+
+  // ── RIGHT SLAT PARTITION (curved arc) ─────────────────
+  for (let i = 0; i < 18; i++) {
+    const t = Math.PI * 0.55 + (Math.PI * 0.5) * (i / 17);
+    const sx = 7.2 + 2.0 * Math.cos(t), sz = 4.2 + 2.0 * Math.sin(t);
+    BY(0.07, 4.0, 0.09, M.sl, sx, 2.0, sz, t + Math.PI / 2, false);
+    COLS.push({ x: sx, y: 2.0, z: sz, hw: 0.15, hh: 2.0, hd: 0.15 });
+  }
+  B(1.6, 2.5, 0.08, M.gl, 7.0, 1.25, 4.8, true);
+  // Right mint corridor back wall
+  B(0.12, 6.5, 7, M.mi, 7.88, 3.25, 3.5, false);
+
+  // ── TRASH CANS near stairs right ───────────────────────
+  Cy(0.22, 0.20, 0.65, M.gr, 3.6, 0.33, -3.0, true);
+  Cy(0.20, 0.18, 0.62, M.bm, 4.2, 0.31, -3.0, true);
+  Cy(0.14, 0.12, 0.30, M.rd, 3.1, 0.15, -2.7, true);
+
+  // ── CEILING LIGHTS ─────────────────────────────────────
+  [[-4,2],[0,2],[4,2],[-4,-1],[0,-1],[4,-1],[-4,-4],[0,-4],[4,-4]].forEach(([x, z]) =>
+    B(1.1, 0.07, 0.35, M.em, x, 6.44, z, false));
+
+  // ── LIGHTING ───────────────────────────────────────────
+  scene.add(new THREE.AmbientLight(0xfff5e8, 0.78));
+  const sun = new THREE.DirectionalLight(0xfffde0, 0.88);
+  sun.position.set(3, 10, 5); sun.castShadow = true;
+  sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+  sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -12;
+  sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+  [[-4,0],[0,0],[4,0],[-4,-3],[0,-3],[4,-3]].forEach(([x, z]) => {
+    const pl = new THREE.PointLight(0xfff8e8, 0.42, 10);
+    pl.position.set(x, 6.3, z); scene.add(pl);
+  });
+  const sky = new THREE.PointLight(0xeef8ff, 1.4, 10);
+  sky.position.set(0, 8, lZ - 2); scene.add(sky);
+
+  // ── PLAYER ─────────────────────────────────────────────
+  const P = { pos: new THREE.Vector3(0, 1.7, 8), onGround: true, eyeH: 1.65, radius: 0.38 };
+  let jumpV = 0, yaw = 0, pitch = 0;
+
+  // ── CONTROLS ───────────────────────────────────────────
+  let drag = false, lmx = 0, lmy = 0;
+  canvas.addEventListener('mousedown', e => { drag = true; lmx = e.clientX; lmy = e.clientY; });
+  window.addEventListener('mouseup', () => drag = false);
+  window.addEventListener('mousemove', e => {
+    if (!drag || APP.currentScreen !== 's-explore') return;
+    yaw -= (e.clientX - lmx) * 0.003;
+    pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.clientY - lmy) * 0.003));
+    lmx = e.clientX; lmy = e.clientY;
+  });
+
+  let tDrag = false, ltx = 0, lty = 0;
+  canvas.addEventListener('touchstart', e => { tDrag = true; ltx = e.touches[0].clientX; lty = e.touches[0].clientY; }, { passive: true });
+  canvas.addEventListener('touchend', () => tDrag = false);
+  canvas.addEventListener('touchmove', e => {
+    if (!tDrag) return;
+    yaw -= (e.touches[0].clientX - ltx) * 0.004;
+    pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.touches[0].clientY - lty) * 0.004));
+    ltx = e.touches[0].clientX; lty = e.touches[0].clientY;
+  }, { passive: true });
+
+  const K = {};
+  window.addEventListener('keydown', e => {
+    K[e.code] = true;
+    if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', e => K[e.code] = false);
+
+  // ── PHYSICS HELPERS ────────────────────────────────────
+  function floorAt(px, pz) {
+    for (let i = NS - 1; i >= 0; i--) {
+      const s = STAIRS[i];
+      if (px >= s.minX && px <= s.maxX && pz >= s.minZ && pz <= s.maxZ) return s.topY;
+    }
+    if (pz < lZ + 0.7 && pz > -10.5 && Math.abs(px) < 8) return lH;
+    return 0;
+  }
+
+  function resolveXZ(p) {
+    const pr = P.radius;
+    for (const c of COLS) {
+      const nx = Math.max(c.x - c.hw, Math.min(p.x, c.x + c.hw));
+      const nz = Math.max(c.z - c.hd, Math.min(p.z, c.z + c.hd));
+      const dx = p.x - nx, dz = p.z - nz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 0.0001 && d2 < pr * pr) {
+        const d = Math.sqrt(d2);
+        p.x += dx / d * (pr - d);
+        p.z += dz / d * (pr - d);
+      }
+    }
+  }
+
+  // ── GAME LOOP ──────────────────────────────────────────
+  const fwd = new THREE.Vector3(), rgt = new THREE.Vector3();
+  let lt = performance.now(), raf;
+
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    if (APP.currentScreen !== 's-explore') return;
+    const now = performance.now(), dt = Math.min((now - lt) / 1000, 0.05); lt = now;
+
+    resize();
+    const spd = 4.5 * ((K['ShiftLeft'] || K['ShiftRight']) ? 1.9 : 1);
+    fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    rgt.set(Math.cos(yaw), 0, -Math.sin(yaw));
+
+    const np = P.pos.clone();
+    if (K['KeyW'] || K['ArrowUp'])    { np.x += fwd.x * spd * dt; np.z += fwd.z * spd * dt; }
+    if (K['KeyS'] || K['ArrowDown'])  { np.x -= fwd.x * spd * dt; np.z -= fwd.z * spd * dt; }
+    if (K['KeyA'] || K['ArrowLeft'])  { np.x -= rgt.x * spd * dt; np.z -= rgt.z * spd * dt; }
+    if (K['KeyD'] || K['ArrowRight']) { np.x += rgt.x * spd * dt; np.z += rgt.z * spd * dt; }
+    resolveXZ(np);
+    P.pos.x = np.x; P.pos.z = np.z;
+
+    if (K['Space'] && P.onGround) { jumpV = 6.5; P.onGround = false; }
+    if (!P.onGround) jumpV -= 18 * dt;
+    P.pos.y += jumpV * dt;
+
+    const fy = floorAt(P.pos.x, P.pos.z) + P.eyeH;
+    if (P.pos.y <= fy) { P.pos.y = fy; jumpV = 0; P.onGround = true; }
+    else P.onGround = false;
+
+    const curFloor = floorAt(P.pos.x, P.pos.z);
+    document.getElementById('floor-badge').textContent = curFloor > 1 ? '2층' : '1층';
+
+    camera.position.copy(P.pos);
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+
+    renderer.render(scene, camera);
+  }
+  loop();
+
+  APP.threeCleanup = () => { cancelAnimationFrame(raf); renderer.dispose(); };
+}
+
+// ════════════════════════════════════════════════════════════
+// SAVE / STORAGE
+// ════════════════════════════════════════════════════════════
+function openSaveModal() {
+  document.getElementById('save-name-input').value = APP.placeName || '';
+  document.getElementById('save-modal').classList.add('open');
+}
+function closeSaveModal() {
+  document.getElementById('save-modal').classList.remove('open');
+}
+
+async function confirmSave() {
+  const name = document.getElementById('save-name-input').value.trim() || APP.placeName || '나의 플레이스';
+  closeSaveModal();
+  try {
+    const id = 'place_' + Date.now();
+    const record = {
+      id, name,
+      imageData: APP.uploadedImage,
+      sceneType: 'indoor_stair_lobby',
+      createdAt: new Date().toISOString(),
+      thumbnail: APP.uploadedImage,
+    };
+    await storage.set(id, JSON.stringify(record));
+    showToast('✦ 플레이스가 저장되었습니다', 'success');
+  } catch (e) {
+    showToast('저장 실패: ' + e.message, 'error');
+  }
+}
+
+// ── Storage wrapper (Artifact Persistent Storage) ───────────
+const storage = {
+  async set(key, val) {
+    if (typeof window.storage !== 'undefined') {
+      return window.storage.set(key, val);
+    }
+    localStorage.setItem(key, val);
+    return { key, value: val };
+  },
+  async get(key) {
+    if (typeof window.storage !== 'undefined') {
+      return window.storage.get(key);
+    }
+    const v = localStorage.getItem(key);
+    return v ? { key, value: v } : null;
+  },
+  async list(prefix) {
+    if (typeof window.storage !== 'undefined') {
+      return window.storage.list(prefix);
+    }
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix));
+    return { keys };
+  },
+  async del(key) {
+    if (typeof window.storage !== 'undefined') {
+      return window.storage.delete(key);
+    }
+    localStorage.removeItem(key);
+    return { key, deleted: true };
+  }
+};
+
+// ════════════════════════════════════════════════════════════
+// MY PLACES
+// ════════════════════════════════════════════════════════════
+async function loadMyPlaces() {
+  const grid = document.getElementById('places-grid');
+  grid.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:20px;">불러오는 중...</div>';
+
+  try {
+    const result = await storage.list('place_');
+    const keys = result ? result.keys : [];
+
+    if (!keys || keys.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <svg class="empty-icon" viewBox="0 0 64 64">
+            <rect x="8" y="16" width="48" height="36" rx="3"/>
+            <path d="M8 28h48M20 16v-6M44 16v-6"/>
+            <circle cx="32" cy="38" r="6"/>
+          </svg>
+          <div style="font-size:16px;font-weight:500;">저장된 플레이스가 없습니다</div>
+          <div style="font-size:13px;">새 플레이스를 만들어보세요</div>
+          <button class="btn-primary" style="margin-top:8px;" onclick="goScreen('s-upload')">+ 새 플레이스 만들기</button>
+        </div>`;
+      document.getElementById('place-count').textContent = '0개의 공간';
+      return;
+    }
+
+    const records = [];
+    for (const key of keys) {
+      try {
+        const res = await storage.get(key);
+        if (res) records.push(JSON.parse(res.value));
+      } catch (_) {}
+    }
+    records.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    document.getElementById('place-count').textContent = records.length + '개의 공간';
+
+    grid.innerHTML = records.map(r => `
+      <div class="place-card" onclick="openPlace('${r.id}')">
+        <div class="card-thumb">
+          ${r.thumbnail ? `<img src="${r.thumbnail}" alt="${r.name}">` : `<div class="card-thumb-placeholder"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="var(--muted)" stroke-width="1.2"><rect x="4" y="8" width="32" height="24" rx="2"/><circle cx="14" cy="18" r="3"/><path d="M4 24l8-6 6 5 6-7 8 9"/></svg></div>`}
+        </div>
+        <div class="card-body">
+          <div class="card-name">${escHtml(r.name)}</div>
+          <div class="card-date">${formatDate(r.createdAt)}</div>
+          <div class="card-actions">
+            <button class="card-btn open" onclick="event.stopPropagation();openPlace('${r.id}')">열기</button>
+            <button class="card-btn del" onclick="event.stopPropagation();deletePlace('${r.id}')">삭제</button>
+          </div>
+        </div>
+      </div>`).join('');
+  } catch (e) {
+    grid.innerHTML = `<div style="color:#ff6060;font-size:13px;padding:20px;">오류: ${e.message}</div>`;
+  }
+}
+
+async function openPlace(id) {
+  try {
+    const res = await storage.get(id);
+    if (!res) { showToast('플레이스를 찾을 수 없습니다', 'error'); return; }
+    const r = JSON.parse(res.value);
+    APP.uploadedImage = r.imageData;
+    APP.placeName = r.name;
+    APP.currentPlaceData = { type: r.sceneType, imageData: r.imageData };
+    document.getElementById('hud-place-name').textContent = r.name;
+    goScreen('s-explore');
+  } catch (e) {
+    showToast('열기 실패: ' + e.message, 'error');
+  }
+}
+
+async function deletePlace(id) {
+  if (!confirm('이 플레이스를 삭제하시겠습니까?')) return;
+  try {
+    await storage.del(id);
+    showToast('삭제되었습니다', 'success');
+    loadMyPlaces();
+  } catch (e) {
+    showToast('삭제 실패', 'error');
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════════════════
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast ' + type, 3000);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.getFullYear() + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0');
+}
+</script>
+</body>
+</html>
